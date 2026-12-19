@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Paintball PVP 3D</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090d16;color:#fff;font-family:system-ui,sans-serif}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+.top-bar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hud-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{background:#0c1220dd;border:1px solid #ffffff40;padding:8px 14px;border-radius:14px;font-weight:700;font-size:14px}
+.hp-bar-wrap,.boss-bar{height:14px;background:#1f2937;border-radius:99px;overflow:hidden;border:1px solid #ffffff40;margin-top:4px}
+.hp-bar-wrap{width:140px}#hp-fill{width:100%;height:100%;background:linear-gradient(90deg,#10b981,#34d399)}
+#boss-hud{position:absolute;top:72px;left:50%;transform:translateX(-50%);width:min(420px,85vw);background:#140a1ee8;border:2px solid #a855f7;border-radius:16px;padding:8px 14px;display:none;text-align:center}
+#boss-name{font-size:13px;font-weight:900;color:#e9d5ff}.boss-bar{width:100%;background:#1e1b4b}#boss-fill{height:100%;width:100%;background:linear-gradient(90deg,#ec4899,#8b5cf6)}
+#crosshair{position:absolute;top:50%;left:50%;width:24px;height:24px;transform:translate(-50%,-50%)}
+#crosshair:before,#crosshair:after{content:"";position:absolute;background:white;box-shadow:0 0 4px black}
+#crosshair:before{left:11px;top:2px;width:2px;height:20px}#crosshair:after{top:11px;left:2px;width:20px;height:2px}
+#hitmarker{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:32px;color:#ff3b7f;opacity:0}
+#toast{position:absolute;top:125px;left:50%;transform:translateX(-50%);background:#0f172aeb;border:2px solid #38bdf8;padding:8px 18px;border-radius:99px;font-weight:800;opacity:0;transition:opacity .2s;white-space:nowrap}
+.ctrl-btn{pointer-events:auto;background:#0f172add;border:1px solid #ffffff50;color:white;border-radius:14px;padding:9px 14px;font-weight:800;font-size:13px}
+#exit-training-btn{display:none}
+#joystick-zone{position:absolute;bottom:24px;left:24px;width:130px;height:130px;border-radius:50%;background:#ffffff19;border:2px solid #ffffff4d;pointer-events:auto;touch-action:none}
+#joystick-knob{position:absolute;top:50%;left:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:white;box-shadow:0 4px 12px #0008}
+#shoot-btn{position:absolute;bottom:32px;right:28px;width:86px;height:86px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#ff4d94,#be185d);border:3px solid white;color:white;font-weight:900;font-size:14px;pointer-events:auto}
+#cam-btn{position:absolute;bottom:132px;right:28px}
+#lobby{position:fixed;inset:0;background:radial-gradient(circle at top,#1e293b,#090d16 75%);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20;overflow:auto}
+.card{width:min(680px,96vw);background:#0f172af2;border:2px solid #38bdf875;border-radius:24px;padding:22px;text-align:center}
+.title{font-size:clamp(28px,6vw,46px);font-weight:950;margin:0;color:#38bdf8}
+.subtitle{color:#94a3b8;font-size:14px;margin:6px 0 18px}
+.chars{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.char-card{background:#1e293bcc;border:2px solid #ffffff26;border-radius:18px;padding:14px;cursor:pointer}
+.char-card.active{border-color:#38bdf8;background:#38bdf833}
+.char-icon{font-size:36px;margin-bottom:6px}.char-name{font-weight:800}.char-gun{font-size:12px;color:#cbd5e1;margin-top:4px}
+.btn-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.main-btn{border:0;border-radius:16px;padding:14px 18px;font-weight:900;font-size:14px;cursor:pointer;color:white}
+.btn-play{background:#16a34a}.btn-stage7{background:#7c3aed}.btn-train{background:#d97706}.btn-sec{background:#334155}
+#settings-modal,#end-modal{position:fixed;inset:0;background:#020617dd;display:none;align-items:center;justify-content:center;z-index:40;padding:16px}
+.modal-box{width:min(400px,92vw);background:#0f172a;border:2px solid #38bdf8;border-radius:22px;padding:22px;text-align:center}
+.opt-row{margin:16px 0;text-align:left}.opt-row label{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+select,input[type=range]{width:100%;padding:10px;border-radius:12px;background:#1e293b;color:white;border:1px solid #475569;font-size:15px}
+@media(max-width:560px){.badge{font-size:12px;padding:7px 9px}.top-bar{top:7px;left:7px;right:7px}.card{padding:16px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+ <div class="top-bar">
+  <div class="hud-group">
+   <div class="badge"><div id="stage-label">Fase 1: O Sítio</div><div class="hp-bar-wrap"><div id="hp-fill"></div></div></div>
+   <div class="badge" id="enemies-label">Inimigos: 2</div><div class="badge" id="fps-label">60 FPS</div>
+  </div>
+  <div class="hud-group"><button class="ctrl-btn" id="exit-training-btn">🚪 Sair do Modo Treino</button><button class="ctrl-btn" id="hud-settings-btn">⚙️ Config</button></div>
+ </div>
+ <div id="boss-hud"><div id="boss-name">BOSS OTAKU GIGANTE — ASSIS BRASIL, AC (CENTRO - CASAS 432 / 423)</div><div class="boss-bar"><div id="boss-fill"></div></div></div>
+ <div id="crosshair"></div><div id="hitmarker">✕</div><div id="toast"></div>
+ <div id="joystick-zone"><div id="joystick-knob"></div></div>
+ <button class="ctrl-btn" id="cam-btn">🎥 Câmera: 1ª Pessoa</button><button id="shoot-btn">🎯<br>ATIRAR</button>
+</div>
+<div id="lobby"><div class="card">
+ <h1 class="title">PAINTBALL PVP</h1><p class="subtitle">Escolha seu personagem, ajuste o som e entre na arena 3D realista!</p>
+ <div class="chars">
+  <div class="char-card active" data-char="cowboy"><div class="char-icon">🤠</div><div class="char-name">Boiadeiro</div><div class="char-gun">Lançador Verde</div></div>
+  <div class="char-card" data-char="military"><div class="char-icon">🪖</div><div class="char-name">Menino Verde Militar</div><div class="char-gun">Lançador Verde Militar</div></div>
+  <div class="char-card" data-char="y2k"><div class="char-icon">🕶️</div><div class="char-name">Menina Estilo Y2K</div><div class="char-gun">Lançador Preto e Rosa</div></div>
+ </div>
+ <div class="btn-row"><button class="main-btn btn-play" id="start-btn">▶️ JOGAR (FASE 1)</button><button class="main-btn btn-stage7" id="stage7-btn">⚡ Ir diretamente para a Fase 7</button><button class="main-btn btn-train" id="train-btn">🎯 Modo Treino</button><button class="main-btn btn-sec" id="lobby-settings-btn">⚙️ Configurações</button></div>
+</div></div>
+<div id="settings-modal"><div class="modal-box"><h2>⚙️ Configurações</h2><div class="opt-row"><label>Idioma do jogo:</label><select id="lang-select"><option value="pt">Português (Brasil)</option><option value="en">English</option><option value="es">Español</option></select></div><div class="opt-row"><label>Volume do som: <span id="vol-val">70%</span></label><input type="range" id="vol-slider" min="0" max="100" value="70"></div><button class="main-btn btn-play" style="width:100%" id="settings-ok">OK</button></div></div>
+<div id="end-modal"><div class="modal-box"><h2 id="end-title">Vitória!</h2><p id="end-desc" style="color:#cbd5e1">Você venceu a batalha!</p><button class="main-btn btn-play" style="width:100%" id="end-btn">Voltar ao Lobby</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91b6ce);scene.fog=new THREE.Fog(0x91b6ce,35,100);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,180);
+const hemi=new THREE.HemisphereLight(0xddeeff,0x526044,2);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffedcf,2.2);sun.position.set(-18,30,15);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const world=new THREE.Group();scene.add(world);
+const mats={grass:new THREE.MeshStandardMaterial({color:0x557b3c,roughness:1}),dirt:new THREE.MeshStandardMaterial({color:0x92734b,roughness:1}),wood:new THREE.MeshStandardMaterial({color:0x765034}),roof:new THREE.MeshStandardMaterial({color:0x873f32}),wall:new THREE.MeshStandardMaterial({color:0xc9b58a}),blue:new THREE.MeshStandardMaterial({color:0x285f9b}),green:new THREE.MeshStandardMaterial({color:0x3c7545}),black:new THREE.MeshStandardMaterial({color:0x20252d}),pink:new THREE.MeshStandardMaterial({color:0xd94d91}),white:new THREE.MeshStandardMaterial({color:0xe8e2d5}),paint:new THREE.MeshStandardMaterial({color:0xff3b86})};
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(150,150),mats.grass);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;world.add(ground);
+const obstacles=[],enemies=[],paintballs=[];
+let selected='cowboy',stage=1,training=false,active=false,thirdPerson=false,hp=100,last=performance.now(),fpsFrames=0,fpsTime=0;
+const player={x:0,y:0,z:12,yaw:0,pitch:0,speed:8,bob:0,recoil:0};
+let playerMesh=null,gun=null,joy={x:0,y:0},drag=null;
+const stageNames=['O Sítio','A Estrada de Terra','O Celeiro','A Vila','A Praça Central','O Campo de Treinamento','Assis Brasil: O Desafio Final'];
+function mat(color,rough=0.9){return new THREE.MeshStandardMaterial({color,roughness:rough});}
+function box(x,y,z,sx,sy,sz,material,group=world){const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
+function buildWorld(){
+ while(world.children.length>1)world.remove(world.children[1]);obstacles.length=0;
+ const ground2=world.children[0];ground2.material=mats.grass;
+ // Trilha central e cenário rural com cercas, árvores, celeiro e casas.
+ const path=new THREE.Mesh(new THREE.PlaneGeometry(9,100),mats.dirt);path.rotation.x=-Math.PI/2;path.position.set(0,.015,0);world.add(path);
+ for(let i=-5;i<=5;i++){for(const side of [-1,1]){let x=side*(13+Math.random()*5),z=i*9;
+  const trunk=box(x,1.5,z,.65,3,.65,mat(0x62432b));const crown=new THREE.Mesh(new THREE.SphereGeometry(2.3,10,8),mat([0x315b32,0x426f37,0x547c3a][Math.floor(Math.random()*3)]));crown.position.set(x,4,z);crown.castShadow=true;world.add(crown);
+ }}
+ for(let z=-20;z<=25;z+=5){for(const side of [-1,1]){box(side*5,.65,z,.18,1.3,.18,mats.wood);}}
+ // Celeiro
+ box(-10,2,-13,9,4,8,mats.roof);box(-10,2.1,-8.8,9.2,4.2,.25,mats.roof);box(-10,1.8,-8.55,3.4,3.6,.2,mats.wood);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(7,3,4),mats.roof);roof.rotation.y=Math.PI/4;roof.position.set(-10,5.3,-13);roof.scale.set(1.1,.55,.8);world.add(roof);
+ // casas afastadas
+ for(let i=0;i<3;i++){let x=16,z=-18+i*17;box(x,1.8,z,7,3.6,7,mats.wall);let r=new THREE.Mesh(new THREE.ConeGeometry(5.5,2.6,4),mats.roof);r.position.set(x,4.5,z);r.rotation.y=Math.PI/4;world.add(r);box(x,1.1,z-3.56,1.5,2.2,.12,mats.wood);}
+ // caixas como cobertura
+ for(let i=0;i<12;i++){let x=(Math.random()-.5)*28,z=(Math.random()-.5)*42;if(Math.abs(x)<4&&Math.abs(z)<8)continue;let o=box(x,.7,z,1.8,1.4,1.8,i%2?mats.wood:mats.wall);obstacles.push(o);}
+}
+function makeCharacter(type,boss=false){
+ const g=new THREE.Group();const bodyMat=type==='military'?mat(0x426b3b):type==='y2k'?mat(0xe5b6d1):mat(0x8b6038);
+ const skin=mat(0xc58d69),pants=type==='military'?mat(0x344c32):mat(0x303b4a);
+ const torso= new THREE.Mesh(new THREE.BoxGeometry(boss?1.5:.8,boss?2.2:1.15,.42),bodyMat);torso.position.y=boss?2.1:1.45;torso.castShadow=true;g.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(boss?.65:.38,16,12),skin);head.position.y=boss?3.65:2.35;head.castShadow=true;g.add(head);
+ const legs=[];for(const x of [-.23,.23]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.28,.85,.3),pants);leg.position.set(x,.48,0);g.add(leg);legs.push(leg);}
+ const hat=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.12,16),type==='cowboy'?mat(0x5d3925):mat(0x26313a));hat.position.y=boss?4.25:2.72;g.add(hat);
+ const launcher=new THREE.Group();const tube=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.9,12),type==='y2k'?mats.pink:mats.green);tube.rotation.x=Math.PI/2;tube.position.set(.48,1.55,-.35);launcher.add(tube);g.add(launcher);
+ g.userData.legs=legs;g.userData.launcher=launcher;return g;
+}
+function makePlayer(){if(playerMesh)scene.remove(playerMesh);playerMesh=makeCharacter(selected);scene.add(playerMesh);playerMesh.position.set(player.x,0,player.z);}
+function clearEnemies(){for(const e of enemies)scene.remove(e.mesh);enemies.length=0;}
+function spawnEnemies(count,boss=false){clearEnemies();for(let i=0;i<count;i++){const isBoss=boss&&i===0;const type=['cowboy','military','y2k'][i%3];const mesh=makeCharacter(type,isBoss);mesh.position.set((Math.random()-.5)*20,0,-12-Math.random()*18);scene.add(mesh);enemies.push({mesh,hp:isBoss?24:4,maxHp:isBoss?24:4,boss:isBoss,cooldown:1+Math.random(),phase:Math.random()*6});}}
+function updateHUD(){document.getElementById('hp-fill').style.width=Math.max(0,hp)+'%';document.getElementById('enemies-label').textContent='Inimigos: '+enemies.length;document.getElementById('stage-label').textContent=training?'Modo Treino':'Fase '+stage+': '+stageNames[stage-1];const boss=enemies.find(e=>e.boss);document.getElementById('boss-hud').style.display=boss?'block':'none';if(boss)document.getElementById('boss-fill').style.width=(boss.hp/boss.maxHp*100)+'%';}
+let toastTimer;function toast(s){const el=document.getElementById('toast');el.textContent=s;el.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.opacity=0,1800);}
+let audioCtx=null,masterGain=null,volume=.7;
+function initAudio(){if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();masterGain=audioCtx.createGain();masterGain.gain.value=volume;masterGain.connect(audioCtx.destination);}if(audioCtx.state==='suspended')audioCtx.resume();}
+function tone(f,d=.12,type='triangle'){if(!audioCtx||volume<=0)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.12,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+d);o.connect(g);g.connect(masterGain);o.start();o.stop(audioCtx.currentTime+d);}
+function startGame(which){training=which==='training';stage=which==='stage7'?7:1;hp=100;player.x=0;player.z=12;player.yaw=0;player.pitch=0;buildWorld();makePlayer();spawnEnemies(training?4:stage===7?1:2,stage===7&&!training);active=true;document.getElementById('lobby').style.display='none';document.getElementById('hud').style.display='block';document.getElementById('exit-training-btn').style.display=training?'block':'none';document.getElementById('end-modal').style.display='none';updateHUD();initAudio();tone(440,.2);last=performance.now();}
+function endGame(win){active=false;document.getElementById('end-title').textContent=win?'🏆 Vitória!':'💥 Você foi pintado!';document.getElementById('end-desc').textContent=win?'Você venceu o desafio de Paintball PVP!':'Os adversários acertaram você. Tente novamente!';document.getElementById('end-modal').style.display='flex';}
+function shoot(){if(!active)return;initAudio();tone(420,.09,'square');const dir=new THREE.Vector3(Math.sin(player.yaw)*Math.cos(player.pitch),Math.sin(player.pitch),-Math.cos(player.yaw)*Math.cos(player.pitch));const origin=new THREE.Vector3(player.x,1.55,player.z).add(dir.clone().multiplyScalar(.8));const ball=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),mats.paint);ball.position.copy(origin);scene.add(ball);paintballs.push({mesh:ball,vel:dir.multiplyScalar(34),life:1.5,fromPlayer:true});player.recoil=.08;}
+function enemyShot(e){const origin=e.mesh.position.clone().add(new THREE.Vector3(0,1.5,0));const target=new THREE.Vector3(player.x,1.2,player.z);const dir=target.sub(origin).normalize();const ball=new THREE.Mesh(new THREE.SphereGeometry(.12,8,8),mat(0x36bdf8));ball.position.copy(origin);scene.add(ball);paintballs.push({mesh:ball,vel:dir.multiplyScalar(18),life:2,fromPlayer:false});}
+function collision(x,z){return obstacles.some(o=>Math.abs(x-o.position.x)<1.25&&Math.abs(z-o.position.z)<1.25);}
+function movePlayer(dt){const forward=-joy.y,right=joy.x;const vx=(Math.sin(player.yaw)*forward+Math.cos(player.yaw)*right)*player.speed*dt;const vz=(-Math.cos(player.yaw)*forward+Math.sin(player.yaw)*right)*player.speed*dt;if(!collision(player.x+vx,player.z))player.x+=vx;if(!collision(player.x,player.z+vz))player.z+=vz;player.x=THREE.MathUtils.clamp(player.x,-35,35);player.z=THREE.MathUtils.clamp(player.z,-42,35);player.bob+=dt*(Math.abs(vx)+Math.abs(vz))*8;if(playerMesh){playerMesh.position.set(player.x,0,player.z);playerMesh.rotation.y=player.yaw;playerMesh.visible=thirdPerson;playerMesh.userData.legs.forEach((l,i)=>l.rotation.x=Math.sin(player.bob+(i?Math.PI:0))*.45);}}
+function updateCamera(){if(thirdPerson){camera.position.set(player.x+Math.sin(player.yaw)*4,3.2,player.z+Math.cos(player.yaw)*4);camera.lookAt(player.x,1.5,player.z);}else{camera.position.set(player.x,1.65,player.z);camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;}}
+function tick(dt){movePlayer(dt);player.recoil=Math.max(0,player.recoil-dt*.5);updateCamera();
+ for(const e of enemies){const dx=player.x-e.mesh.position.x,dz=player.z-e.mesh.position.z,dist=Math.hypot(dx,dz);e.mesh.rotation.y=Math.atan2(dx,dz);if(dist>6){e.mesh.position.x+=dx/dist*dt*(e.boss?1.6:1.15);e.mesh.position.z+=dz/dist*dt*(e.boss?1.6:1.15);}e.phase+=dt*5;e.mesh.userData.legs.forEach((l,i)=>l.rotation.x=Math.sin(e.phase+(i?Math.PI:0))*.4);e.cooldown-=dt;if(e.cooldown<=0&&dist<25){e.cooldown=e.boss?1.1:2.1;enemyShot(e);}}
+ for(let i=paintballs.length-1;i>=0;i--){const b=paintballs[i];b.mesh.position.addScaledVector(b.vel,dt);b.life-=dt;let remove=b.life<=0||b.mesh.position.y<0||Math.abs(b.mesh.position.x)>60||Math.abs(b.mesh.position.z)>60;
+  if(!remove&&b.fromPlayer){for(let j=enemies.length-1;j>=0;j--){const e=enemies[j];if(b.mesh.position.distanceTo(e.mesh.position.clone().add(new THREE.Vector3(0,1.5,0)))<(e.boss?1.5:.85)){e.hp--;remove=true;document.getElementById('hitmarker').style.opacity=1;setTimeout(()=>document.getElementById('hitmarker').style.opacity=0,120);if(e.hp<=0){scene.remove(e.mesh);enemies.splice(j,1);toast(e.boss?'Boss derrotado!':'Adversário eliminado!');}break;}}}
+  else if(!remove&&!b.fromPlayer&&b.mesh.position.distanceTo(new THREE.Vector3(player.x,1.2,player.z))<.8){remove=true;if(!training){hp-=12;if(hp<=0)endGame(false);}}
+  if(remove){scene.remove(b.mesh);paintballs.splice(i,1);}
+ }
+ if(enemies.length===0&&active){if(training){spawnEnemies(4);toast('Novo grupo de treino!');}else if(stage<7){stage++;hp=Math.min(100,hp+25);spawnEnemies(stage===7?1:stage+1,stage===7);toast('🎉 Fase '+stage+': '+stageNames[stage-1]);}else endGame(true);}
+ updateHUD();}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;if(active)tick(dt);renderer.render(scene,camera);fpsFrames++;fpsTime+=dt;if(fpsTime>1){document.getElementById('fps-label').textContent=Math.round(fpsFrames/fpsTime)+' FPS';fpsFrames=0;fpsTime=0;}}
+requestAnimationFrame(animate);
+document.querySelectorAll('.char-card').forEach(el=>el.addEventListener('click',()=>{document.querySelectorAll('.char-card').forEach(x=>x.classList.remove('active'));el.classList.add('active');selected=el.dataset.char;}));
+document.getElementById('start-btn').onclick=()=>startGame('normal');document.getElementById('stage7-btn').onclick=()=>startGame('stage7');document.getElementById('train-btn').onclick=()=>startGame('training');
+function openSettings(){document.getElementById('settings-modal').style.display='flex';}
+document.getElementById('lobby-settings-btn').onclick=openSettings;document.getElementById('hud-settings-btn').onclick=openSettings;document.getElementById('settings-ok').onclick=()=>document.getElementById('settings-modal').style.display='none';
+document.getElementById('vol-slider').oninput=e=>{volume=Number(e.target.value)/100;document.getElementById('vol-val').textContent=e.target.value+'%';if(masterGain)masterGain.gain.value=volume;};
+document.getElementById('cam-btn').onclick=()=>{thirdPerson=!thirdPerson;document.getElementById('cam-btn').textContent='🎥 Câmera: '+(thirdPerson?'3ª Pessoa':'1ª Pessoa');};
+document.getElementById('shoot-btn').onpointerdown=e=>{e.preventDefault();shoot();};
+document.getElementById('exit-training-btn').onclick=()=>{active=false;training=false;document.getElementById('hud').style.display='none';document.getElementById('lobby').style.display='flex';};
+document.getElementById('end-btn').onclick=()=>{document.getElementById('end-modal').style.display='none';document.getElementById('hud').style.display='none';document.getElementById('lobby').style.display='flex';};
+const zone=document.getElementById('joystick-zone'),knob=document.getElementById('joystick-knob');
+zone.addEventListener('pointerdown',e=>{zone.setPointerCapture(e.pointerId);drag=e.pointerId;setJoy(e);});
+zone.addEventListener('pointermove',e=>{if(drag===e.pointerId)setJoy(e);});
+function setJoy(e){const r=zone.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let x=(e.clientX-cx)/48,y=(e.clientY-cy)/48;const n=Math.hypot(x,y);if(n>1){x/=n;y/=n;}joy={x,y};knob.style.transform=`translate(${x*38}px,${y*38}px)`;}
+function resetJoy(){drag=null;joy={x:0,y:0};knob.style.transform='translate(0,0)';}
+zone.addEventListener('pointerup',resetJoy);zone.addEventListener('pointercancel',resetJoy);
+let lookPointer=null,lastX=0,lastY=0;
+canvas.addEventListener('pointerdown',e=>{if(!active)return;lookPointer=e.pointerId;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{if(lookPointer!==e.pointerId)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;player.yaw-=dx*.004;player.pitch=THREE.MathUtils.clamp(player.pitch-dy*.003,-.8,.8);});
+canvas.addEventListener('pointerup',()=>lookPointer=null);canvas.addEventListener('pointercancel',()=>lookPointer=null);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+buildWorld();makePlayer();playerMesh.visible=false;
+</script>
+</body>
+</html>
